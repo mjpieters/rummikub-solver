@@ -1,4 +1,6 @@
 import logging
+import os
+import sys
 from collections import Counter
 from itertools import chain
 
@@ -273,12 +275,24 @@ def test_illegal_tablearrangement(
     assert arrangement is None
 
 
+def _maybe_skip_on_ci(solver_backend: MILPSolver) -> None:
+    # On GitHub MacOS runners, Hypothesis + MacOS + HIGHS or CBC takes nearly 4
+    # minutes per test; skip over these for now until we can figure out why.
+    if (
+        os.environ.get("CI")
+        and sys.platform == "darwin"
+        and solver_backend in {MILPSolver.HIGHS, MILPSolver.CBC}
+    ):
+        pytest.skip("Test takes too long on GitHub CI")
+
+
 # deadline is disabled to allow for slow backends such as SCIP to complete
 @settings(deadline=None)
 @given(rulesets_and_game_states(table_only=True))
 def test_tablearrangement_hypothesis(
     solver_backend: MILPSolver, ruleset_game: tuple[RuleSet, GameState]
 ) -> None:
+    _maybe_skip_on_ci(solver_backend)
     ruleset, game = ruleset_game
     ruleset.backend = solver_backend
 
